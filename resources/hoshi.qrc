@@ -1,0 +1,24 @@
+<RCC>
+    <qresource prefix="/data">
+        <file alias="systems.json">systems.json</file>
+        <file alias="emulators.json">emulators.json</file>
+        <file alias="switch2_titles.json">switch2_titles.json</file>
+        <file alias="requirements.json">requirements.json</file>
+    </qresource>
+    <qresource prefix="/lang">
+        <file alias="en.json">lang/en.json</file>
+    </qresource>
+    <qresource prefix="/fonts">
+        <file alias="Figtree_400.ttf">fonts/Figtree_400.ttf</file>
+        <file alias="Figtree_500.ttf">fonts/Figtree_500.ttf</file>
+        <file alias="Figtree_600.ttf">fonts/Figtree_600.ttf</file>
+        <file alias="Figtree_700.ttf">fonts/Figtree_700.ttf</file>
+        <file alias="Unbounded_500.ttf">fonts/Unbounded_500.ttf</file>
+        <file alias="Unbounded_700.ttf">fonts/Unbounded_700.ttf</file>
+        <file alias="Unbounded_800.ttf">fonts/Unbounded_800.ttf</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file alias="chevron.png">icons/chevron.png</file>
+        <file alias="check.png">icons/check.png</file>
+    </qresource>
+</RCC>

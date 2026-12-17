@@ -1,0 +1,210 @@
+name: Build
+
+# Compile Hoshi pour Linux, Windows et macOS à chaque envoi.
+# Sur la branche main, si la version inscrite dans CMakeLists.txt n'a pas encore été publiée,
+# les trois fichiers sont publiés dans une nouvelle « release » : Hoshi la propose alors comme mise à jour.
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  QT_VERSION: "6.8.3"
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dépendances
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libsdl2-dev libgl1-mesa-dev libfontconfig1 libfuse2 file xvfb \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+
+      - name: Installer Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Compiler et tester
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHOSHI_BUILD_TESTS=ON
+          cmake --build build
+          python3 tests/make_samples.py /tmp/samples
+          QT_QPA_PLATFORM=offscreen ./build/hoshi_detect_test /tmp/samples > /tmp/detect.log || (tail -40 /tmp/detect.log; exit 1)
+
+      - name: AppImage
+        run: |
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy*.AppImage
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export QMAKE="$(which qmake)"
+          export LINUXDEPLOY_OUTPUT_VERSION="$(sed -n 's/^project(Hoshi VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir -e build/Hoshi \
+            -d resources/linux/hoshi.desktop -i resources/linux/hoshi.png --plugin qt --output appimage
+          mv Hoshi*.AppImage Hoshi-linux-x86_64.AppImage
+          ls -la Hoshi-linux-x86_64.AppImage
+
+      - name: Essai de lancement
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" python3 tools/ci_smoke.py ./Hoshi-linux-x86_64.AppImage smoke-linux.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hoshi-linux
+          path: |
+            Hoshi-linux-x86_64.AppImage
+            smoke-linux.png
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Qt et MinGW
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_mingw
+          tools: tools_mingw1310
+          cache: true
+
+      - name: Compiler
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:PATH"
+          cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DHOSHI_BUILD_TESTS=ON
+          cmake --build build --parallel 4
+
+      # Le kit de co-op se lance par un fichier .bat : on vérifie sur un vrai Windows qu'il démarre,
+      # même depuis un dossier dont le nom contient des espaces.
+      - name: Essai du lancement d'un fichier de démarrage
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:PATH"
+          build\hoshi_detect_test.exe --coop-launch-test "$env:RUNNER_TEMP\Kit de test"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # Installation réelle de XSEmu depuis son archive officielle, sur un vrai Windows.
+      - name: Essai d'installation de XSEmu
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:PATH"
+          $zip = "$env:RUNNER_TEMP\XSEmuLauncher-windows.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/zortos293/XSEmu/releases/latest/download/XSEmuLauncher-windows.zip' -OutFile $zip
+          build\hoshi_detect_test.exe --fresh-install-test xsemu $zip
+          $code = $LASTEXITCODE
+          $core = "$env:APPDATA\Hoshi\Hoshi\emulators\xsemu\bin\core\XSEmu.exe"
+          if (Test-Path $core) { & $core --version }
+          exit $code
+
+      - name: Empaqueter
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:PATH"
+          New-Item -ItemType Directory -Force dist/Hoshi | Out-Null
+          Copy-Item build/Hoshi.exe dist/Hoshi/
+          windeployqt --release --no-translations --no-system-d3d-compiler --no-opengl-sw --compiler-runtime dist/Hoshi/Hoshi.exe
+          (Get-Content README.md | Select-Object -Skip 2) -replace '\(README\.en\.md\)', '(README.md)' -replace 'README\.en\.md\]', 'README.md]' | Set-Content dist/Hoshi/LISEZ-MOI.md
+          (Get-Content README.en.md | Select-Object -Skip 2) -replace '\(README\.md\)', '(LISEZ-MOI.md)' -replace 'README\.md\]', 'LISEZ-MOI.md]' | Set-Content dist/Hoshi/README.md
+          Copy-Item -Recurse licences dist/Hoshi/licences
+          Compress-Archive -Path dist/Hoshi -DestinationPath Hoshi-windows-x64.zip
+          Get-ChildItem dist/Hoshi | Select-Object Name, Length
+
+      - name: Essai de lancement
+        shell: pwsh
+        run: python tools/ci_smoke.py dist/Hoshi/Hoshi.exe smoke-windows.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hoshi-windows
+          path: |
+            Hoshi-windows-x64.zip
+            smoke-windows.png
+
+  # Version macOS : compilée ici, jamais lancée sur un vrai Mac avant publication (bêta).
+  macos:
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      # Qt 6.8 demande le framework AGL, retiré des Xcode récents : macOS utilise un Qt plus récent.
+      - name: Installer Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.10.*"
+          cache: true
+
+      - name: Compiler
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_DISABLE_FIND_PACKAGE_SDL2=ON
+          cmake --build build --parallel 4
+
+      - name: Empaqueter
+        run: |
+          macdeployqt build/Hoshi.app
+          codesign --force --deep --sign - build/Hoshi.app
+          codesign --verify --deep build/Hoshi.app
+          lipo -archs build/Hoshi.app/Contents/MacOS/Hoshi
+          mkdir dmg
+          cp -R build/Hoshi.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Hoshi -srcfolder dmg -ov -format UDZO Hoshi-macos.dmg
+          ls -la Hoshi-macos.dmg
+
+      - name: Essai de lancement
+        run: python3 tools/ci_smoke.py build/Hoshi.app/Contents/MacOS/Hoshi smoke-macos.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hoshi-macos
+          path: |
+            Hoshi-macos.dmg
+            smoke-macos.png
+
+  # Sur main : publie la version si elle est nouvelle.
+  # Sur une branche ci/… : dépose les fichiers dans une pré-version « ci-build », pour pouvoir les essayer avant.
+  release:
+    needs: [linux, windows, macos]
+    if: always() && github.event_name == 'push' && needs.linux.result == 'success' && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(sed -n 's/^project(Hoshi VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          ls -la dist
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            gh release delete ci-build --yes --cleanup-tag >/dev/null 2>&1 || true
+            sleep 3
+            gh release create ci-build dist/* --prerelease --title "Build de test $VERSION (ne pas utiliser)" \
+              --notes "Fichiers de test fabriqués automatiquement depuis la branche $GITHUB_REF_NAME. Prends plutôt la dernière version publiée." \
+              --target "$GITHUB_SHA"
+            exit 0
+          fi
+          gh release delete ci-build --yes --cleanup-tag >/dev/null 2>&1 || true
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "La version $VERSION est déjà publiée : rien à faire."
+            exit 0
+          fi
+          gh release create "v$VERSION" dist/Hoshi-* --title "Hoshi $VERSION" --notes-file RELEASE_NOTES.md --target "$GITHUB_SHA"
