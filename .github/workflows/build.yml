@@ -204,7 +204,17 @@ jobs:
           fi
           gh release delete ci-build --yes --cleanup-tag >/dev/null 2>&1 || true
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "La version $VERSION est déjà publiée : rien à faire."
+            # Version déjà publiée : on lui ajoute seulement les fichiers qui manquent
+            # (par exemple la version macOS, quand GitHub n'avait pas de Mac disponible).
+            have="$(gh release view "v$VERSION" --json assets --jq '.assets[].name')"
+            for f in dist/Hoshi-*; do
+              name="$(basename "$f")"
+              if grep -qxF "$name" <<< "$have"; then
+                echo "$name : déjà publié."
+              else
+                gh release upload "v$VERSION" "$f"
+              fi
+            done
             exit 0
           fi
           gh release create "v$VERSION" dist/Hoshi-* --title "Hoshi $VERSION" --notes-file RELEASE_NOTES.md --target "$GITHUB_SHA"
