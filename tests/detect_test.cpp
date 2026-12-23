@@ -511,6 +511,52 @@ int main(int argc, char** argv) {
         out << "Touche : " << GameBoost::fullscreenHotkey(QStringLiteral("melonds"), exe, QString()) << "\n";
         return 0;
     }
+    if (argc >= 2 && QByteArray(argv[1]) == "--release-test") { // lecture d'une liste de versions au format Forgejo (VODKA)
+        const EmulatorDef* vodka = Registry::instance().emulator(QStringLiteral("vodka"));
+        if (!vodka) {
+            out << "ÉCHEC : VODKA absent du registre\n";
+            return 1;
+        }
+        out << "source : " << vodka->source.type << " " << vodka->source.host << " " << vodka->source.repo << "\n";
+        const QByteArray json = R"([
+          {"tag_name":"v0.9.1-draft","draft":true,"prerelease":false,"assets":[
+            {"name":"vodka-win64.zip","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.1-draft/vodka-win64.zip"}]},
+          {"tag_name":"v0.9.0","draft":false,"prerelease":false,"assets":[
+            {"name":"SHA256SUMS.txt","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.0/SHA256SUMS.txt"},
+            {"name":"VODKA-Setup.exe","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.0/VODKA-Setup.exe"},
+            {"name":"virage-v0.7.3.post1-source.zip","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.0/virage-v0.7.3.post1-source.zip"},
+            {"name":"virage-v0.7.3.post1-win-x64.zip","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.0/virage-v0.7.3.post1-win-x64.zip"},
+            {"name":"vodka-linux-x86_64.tar.gz","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.0/vodka-linux-x86_64.tar.gz"},
+            {"name":"vodka-win64.zip","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.0/vodka-win64.zip"}]},
+          {"tag_name":"v0.9.0-rc.4","draft":false,"prerelease":true,"assets":[
+            {"name":"vodka-win64.zip","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.9.0-rc.4/vodka-win64.zip"}]},
+          {"tag_name":"v0.8.1","draft":false,"prerelease":false,"assets":[
+            {"name":"vodka-win64.zip","browser_download_url":"https://git.vodka.build/skuza/vodka/releases/download/v0.8.1/vodka-win64.zip"}]}
+        ])";
+        int bad = 0;
+        auto check = [&](bool pre, const char* wantTag, const char* wantFile) {
+            ReleaseInfo r;
+            QString err;
+            const bool ok = EmulatorManager::parseReleases(vodka->source, json, pre, QString(), &r, &err);
+            out << (pre ? "avec les versions de test : " : "versions stables : ") << (ok ? r.version : QStringLiteral("(rien) ") + err)
+                << "  " << r.assetName << "  " << r.url << "\n";
+            if (!ok || r.version != QLatin1String(wantTag) || r.assetName != QLatin1String(wantFile) ||
+                !r.url.startsWith(QLatin1String("https://git.vodka.build/skuza/vodka/releases/download/") + QLatin1String(wantTag)))
+                ++bad;
+        };
+        check(false, "v0.9.0", "vodka-win64.zip");
+        check(true, "v0.9.0", "vodka-win64.zip"); // 0.9.0 est plus récente que 0.9.0-rc.4 : la stable reste choisie
+        ReleaseInfo r;
+        QString err;
+        if (EmulatorManager::parseReleases(vodka->source, QByteArray("<html>Anubis</html>"), false, QString(), &r, &err)) {
+            out << "ÉCHEC : une page web a été prise pour une liste de versions\n";
+            ++bad;
+        } else {
+            out << "page web au lieu du JSON : " << err << "\n";
+        }
+        out << (bad ? "ÉCHEC\n" : "OK\n");
+        return bad ? 1 : 0;
+    }
     if (argc >= 2 && QByteArray(argv[1]) == "--match-test") { // rapprochement des titres et des jaquettes
         QTextStream out(stdout);
         const QStringList eden{"mario-kart-8-deluxe", "pokemon-lets-go-eevee", "pokemon-lets-go-pikachu", "pokemon-legends-z-a",

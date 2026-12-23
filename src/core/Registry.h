@@ -35,9 +35,9 @@ struct SystemFileDef {
 
 // D'où télécharger l'émulateur.
 struct SourceDef {
-    QString type;        // github, gitlab, page
-    QString repo;        // owner/repo (github, gitlab)
-    QString host;        // hôte gitlab (ex. git.ryujinx.app)
+    QString type;        // github, gitlab, forgejo (ou gitea), page
+    QString repo;        // owner/repo (github, gitlab, forgejo)
+    QString host;        // hôte gitlab ou forgejo (ex. git.ryujinx.app, git.vodka.build)
     QString url;         // page web (type page)
     QStringList assets;  // expressions régulières, par ordre de préférence
     QString versionRegex;// type page : extrait la version depuis l'URL

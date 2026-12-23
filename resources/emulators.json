@@ -1171,8 +1171,9 @@
       },
       "requiresFile": "game_scarlett_master.exe",
       "source": {
-        "type": "github",
-        "repo": "skuza-oss/vodka",
+        "type": "forgejo",
+        "host": "git.vodka.build",
+        "repo": "skuza/vodka",
         "assets": {
           "windows": [
             "(?i)^vodka-win64\\.zip$"
@@ -1180,7 +1181,7 @@
         },
         "appimage": false
       },
-      "website": "https://github.com/skuza-oss/vodka",
+      "website": "https://vodka.build/",
       "requires": [
         "vcredist"
       ],

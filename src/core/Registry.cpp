@@ -169,7 +169,9 @@ void Registry::loadEmulators(const QByteArray& json, bool override) {
 
         const QJsonObject src = o.value(QStringLiteral("source")).toObject();
         if (!src.isEmpty()) {
-            e.source.type = src.value(QStringLiteral("type")).toString(QStringLiteral("github"));
+            e.source.type = src.value(QStringLiteral("type")).toString(QStringLiteral("github")).toLower();
+            if (e.source.type == QLatin1String("gitea")) // Gitea et Forgejo ont la même interface
+                e.source.type = QStringLiteral("forgejo");
             e.source.repo = src.value(QStringLiteral("repo")).toString();
             e.source.host = src.value(QStringLiteral("host")).toString();
             e.source.url = src.value(QStringLiteral("url")).toString();
@@ -180,7 +182,8 @@ void Registry::loadEmulators(const QByteArray& json, bool override) {
                 e.source.assets = toStringList(assets.toObject().value(plat));
             else if (plat == QLatin1String("windows"))
                 e.source.assets = toStringList(assets);
-            const bool releases = e.source.type == QLatin1String("github") || e.source.type == QLatin1String("gitlab");
+            const bool releases = e.source.type == QLatin1String("github") || e.source.type == QLatin1String("gitlab") ||
+                                  e.source.type == QLatin1String("forgejo");
             // Linux : à défaut de motif précis, on prend l'AppImage x86_64 des versions publiées.
             if (plat == QLatin1String("linux") && e.source.assets.isEmpty() && releases && src.value(QStringLiteral("appimage")).toBool(true))
                 e.source.assets = {QStringLiteral("(?i)^(?!.*(arm|aarch|riscv)).*(x86_64|amd64|x64|linux64).*\\.appimage$"),

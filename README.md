@@ -68,9 +68,9 @@ Hoshi pilote aussi [VIctory Launcher](https://victory.alxr.eu/), le lanceur de V
 - Le DLSS, la génération d'images et le compteur de FPS de VIctory se règlent dans **Mon PC > Réglages de jeu** (Hoshi les transmet au lancement) ou dans le menu F1 de VIctory.
 
 ### GTA VI avec VODKA (Windows)
-[VODKA](https://github.com/skuza-oss/vodka) est un autre lanceur pour la version Xbox Series de GTA VI, indépendant de VIctory.
+[VODKA](https://vodka.build/) est un autre lanceur pour la version Xbox Series de GTA VI, indépendant de VIctory.
 
-- Sur la page Émulateurs, **Installer** télécharge `vodka-win64.zip` depuis sa page GitHub officielle et le tient à jour.
+- Sur la page Émulateurs, **Installer** télécharge `vodka-win64.zip` depuis son serveur officiel ([git.vodka.build](https://git.vodka.build/skuza/vodka/releases)) et le tient à jour.
 - Avant la première partie, clique sur **Ouvrir VODKA Launcher** sur sa carte et installe ses composants dans **Runtimes** (Direct3D 12, et DLSS ou FSR si tu les veux). Les réglages graphiques se font aussi là.
 - Pour jouer avec VODKA plutôt qu'avec VIctory, choisis-le pour la console **Xbox Series X|S** (Émulateurs > Émulateur utilisé pour chaque console) ou seulement pour GTA VI dans la fiche du jeu. Hoshi lui indique le dossier du jeu et lance la partie directement (`--play`).
 - Le jeu démarre en plein écran sans bordure ; **Alt+Entrée** passe en fenêtre. Carte NVIDIA RTX, ou AMD RX 6000 et plus (expérimental), avec 8 Go de mémoire vidéo ; Windows 10 ou 11.

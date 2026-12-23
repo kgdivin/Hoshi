@@ -3,8 +3,8 @@
 IDI_ICON1 ICON "hoshi.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     4,3,1,0
-PRODUCTVERSION  4,3,1,0
+FILEVERSION     4,3,2,0
+PRODUCTVERSION  4,3,2,0
 FILEFLAGSMASK   0x3fL
 FILEFLAGS       0x0L
 FILEOS          VOS_NT_WINDOWS32
@@ -16,11 +16,11 @@ BEGIN
         BLOCK "040C04B0"
         BEGIN
             VALUE "FileDescription", "Hoshi - game launcher"
-            VALUE "FileVersion", "4.3.1"
+            VALUE "FileVersion", "4.3.2"
             VALUE "InternalName", "Hoshi"
             VALUE "OriginalFilename", "Hoshi.exe"
             VALUE "ProductName", "Hoshi"
-            VALUE "ProductVersion", "4.3.1"
+            VALUE "ProductVersion", "4.3.2"
         END
     END
     BLOCK "VarFileInfo"

@@ -956,7 +956,14 @@ void EmulatorManager::fetchRelease(const EmulatorDef& e, std::function<void(bool
     if (src.type == QLatin1String("gitlab"))
         api = QUrl(QStringLiteral("https://%1/api/v4/projects/%2/releases?per_page=12")
                        .arg(src.host, QString::fromUtf8(QUrl::toPercentEncoding(src.repo))));
-    else
+    else if (src.type == QLatin1String("forgejo")) {
+        // Forgejo / Gitea : même forme de réponse que GitHub (tag_name, prerelease, assets[].browser_download_url).
+        if (src.host.isEmpty()) {
+            done(false, {}, tr("adresse du serveur manquante"));
+            return;
+        }
+        api = QUrl(QStringLiteral("https://%1/api/v1/repos/%2/releases?limit=12").arg(src.host, src.repo));
+    } else
         api = QUrl(QStringLiteral("https://api.github.com/repos/%1/releases?per_page=12").arg(src.repo));
 
     Net::instance().get(api, this, [src, includePre, flavor, done](bool ok, const QByteArray& data, const QString& err) {
@@ -964,57 +971,76 @@ void EmulatorManager::fetchRelease(const EmulatorDef& e, std::function<void(bool
             done(false, {}, err);
             return;
         }
-        const QJsonArray releases = QJsonDocument::fromJson(data).array();
-        std::optional<ReleaseInfo> stable, pre;
-        for (const auto& rv : releases) {
-            const QJsonObject rel = rv.toObject();
-            if (rel.value(QStringLiteral("draft")).toBool() || rel.value(QStringLiteral("upcoming_release")).toBool())
-                continue;
-            QStringList names, urls;
-            if (src.type == QLatin1String("gitlab")) {
-                for (const auto& lv : rel.value(QStringLiteral("assets")).toObject().value(QStringLiteral("links")).toArray()) {
-                    const QJsonObject l = lv.toObject();
-                    names << l.value(QStringLiteral("name")).toString();
-                    const QString direct = l.value(QStringLiteral("direct_asset_url")).toString();
-                    urls << (direct.isEmpty() ? l.value(QStringLiteral("url")).toString() : direct);
-                }
-            } else {
-                for (const auto& av : rel.value(QStringLiteral("assets")).toArray()) {
-                    const QJsonObject a = av.toObject();
-                    names << a.value(QStringLiteral("name")).toString();
-                    urls << a.value(QStringLiteral("browser_download_url")).toString();
-                }
-            }
-            const int idx = chooseAsset(src.assets, names, flavor);
-            if (idx < 0)
-                continue;
-            ReleaseInfo r;
-            r.version = rel.value(QStringLiteral("tag_name")).toString();
-            static const QRegularExpression underscored(QStringLiteral("(?i)^release[_-](\\d+(?:_\\d+)+)$"));
-            if (const auto m = underscored.match(r.version); m.hasMatch()) // DeSmuME : « release_0_9_13 » → « 0.9.13 »
-                r.version = m.captured(1).replace(QLatin1Char('_'), QLatin1Char('.'));
-            r.assetName = names[idx];
-            r.url = urls[idx];
-            const QString tagLow = r.version.toLower();
-            r.prerelease = rel.value(QStringLiteral("prerelease")).toBool() || tagLow.contains(QLatin1String("rc")) ||
-                           tagLow.contains(QLatin1String("beta")) || tagLow.contains(QLatin1String("nightly"));
-            if (!r.prerelease && !stable)
-                stable = r;
-            if (r.prerelease && !pre)
-                pre = r;
-            if (stable && pre)
-                break;
-        }
-        // Version stable en priorité ; versions de test si demandé ou si le projet n'en publie pas d'autres.
-        std::optional<ReleaseInfo> pick = stable;
-        if (pre && (!stable || (includePre && Archive::compareVersions(pre->version, stable->version) > 0)))
-            pick = pre;
-        if (!pick) {
-            done(false, {}, tr("aucun fichier compatible avec ton système dans les dernières versions"));
+        ReleaseInfo r;
+        QString why;
+        if (!parseReleases(src, data, includePre, flavor, &r, &why)) {
+            done(false, {}, why);
             return;
         }
-        done(true, *pick, {});
+        done(true, r, {});
     });
+}
+
+// Choisit la bonne version dans la liste des versions publiées par GitHub, GitLab ou Forgejo.
+bool EmulatorManager::parseReleases(const SourceDef& src, const QByteArray& data, bool includePre, const QString& flavor,
+                                    ReleaseInfo* out, QString* err) {
+    const QJsonArray releases = QJsonDocument::fromJson(data).array();
+    if (releases.isEmpty()) {
+        if (err)
+            *err = tr("réponse du serveur vide ou illisible");
+        return false;
+    }
+    std::optional<ReleaseInfo> stable, pre;
+    for (const auto& rv : releases) {
+        const QJsonObject rel = rv.toObject();
+        if (rel.value(QStringLiteral("draft")).toBool() || rel.value(QStringLiteral("upcoming_release")).toBool())
+            continue;
+        QStringList names, urls;
+        if (src.type == QLatin1String("gitlab")) {
+            for (const auto& lv : rel.value(QStringLiteral("assets")).toObject().value(QStringLiteral("links")).toArray()) {
+                const QJsonObject l = lv.toObject();
+                names << l.value(QStringLiteral("name")).toString();
+                const QString direct = l.value(QStringLiteral("direct_asset_url")).toString();
+                urls << (direct.isEmpty() ? l.value(QStringLiteral("url")).toString() : direct);
+            }
+        } else {
+            for (const auto& av : rel.value(QStringLiteral("assets")).toArray()) {
+                const QJsonObject a = av.toObject();
+                names << a.value(QStringLiteral("name")).toString();
+                urls << a.value(QStringLiteral("browser_download_url")).toString();
+            }
+        }
+        const int idx = chooseAsset(src.assets, names, flavor);
+        if (idx < 0 || urls[idx].isEmpty())
+            continue;
+        ReleaseInfo r;
+        r.version = rel.value(QStringLiteral("tag_name")).toString();
+        static const QRegularExpression underscored(QStringLiteral("(?i)^release[_-](\\d+(?:_\\d+)+)$"));
+        if (const auto m = underscored.match(r.version); m.hasMatch()) // DeSmuME : « release_0_9_13 » → « 0.9.13 »
+            r.version = m.captured(1).replace(QLatin1Char('_'), QLatin1Char('.'));
+        r.assetName = names[idx];
+        r.url = urls[idx];
+        const QString tagLow = r.version.toLower();
+        r.prerelease = rel.value(QStringLiteral("prerelease")).toBool() || tagLow.contains(QLatin1String("rc")) ||
+                       tagLow.contains(QLatin1String("beta")) || tagLow.contains(QLatin1String("nightly"));
+        if (!r.prerelease && !stable)
+            stable = r;
+        if (r.prerelease && !pre)
+            pre = r;
+        if (stable && pre)
+            break;
+    }
+    // Version stable en priorité ; versions de test si demandé ou si le projet n'en publie pas d'autres.
+    std::optional<ReleaseInfo> pick = stable;
+    if (pre && (!stable || (includePre && Archive::compareVersions(pre->version, stable->version) > 0)))
+        pick = pre;
+    if (!pick) {
+        if (err)
+            *err = tr("aucun fichier compatible avec ton système dans les dernières versions");
+        return false;
+    }
+    *out = *pick;
+    return true;
 }
 
 void EmulatorManager::checkUpdates(bool force) {
@@ -1024,9 +1050,15 @@ void EmulatorManager::checkUpdates(bool force) {
     // Hoshi, comme VIctory) l'est tout de suite, sans attendre la prochaine vérification complète.
     const QDateTime last = lastUpdateCheck();
     const bool recent = !force && last.isValid() && last.secsTo(QDateTime::currentDateTime()) < 6 * 3600;
+    // Si la source d'un émulateur a changé (VODKA a quitté GitHub), on la revérifie tout de suite : la version
+    // connue venait de l'ancien serveur.
+    const auto sourceKey = [](const EmulatorDef& e) {
+        return e.source.type + QLatin1Char('|') + e.source.host + QLatin1Char('|') + e.source.repo + QLatin1Char('|') + e.source.url;
+    };
     QStringList todo;
     for (const auto& e : Registry::instance().emulators())
-        if (e.canAutoInstall() && (!recent || !Settings::instance().value(QStringLiteral("updates/latest_") + e.id).isValid()))
+        if (e.canAutoInstall() && (!recent || !Settings::instance().value(QStringLiteral("updates/latest_") + e.id).isValid() ||
+                                   Settings::instance().value(QStringLiteral("updates/source_") + e.id).toString() != sourceKey(e)))
             todo << e.id;
     if (todo.isEmpty()) {
         emit updatesChecked(updatesAvailable());
@@ -1038,10 +1070,12 @@ void EmulatorManager::checkUpdates(bool force) {
             continue;
         ++m_pendingChecks;
         const QString id = e.id;
-        fetchRelease(e, [this, id, recent](bool ok, ReleaseInfo r, QString err) {
+        const QString key = sourceKey(e);
+        fetchRelease(e, [this, id, recent, key](bool ok, ReleaseInfo r, QString err) {
             if (ok) {
                 m_latest.insert(id, r);
                 auto& s = Settings::instance();
+                s.setValue(QStringLiteral("updates/source_") + id, key);
                 s.setValue(QStringLiteral("updates/latest_") + id, r.version);
                 s.setValue(QStringLiteral("updates/asset_") + id, r.assetName);
                 s.setValue(QStringLiteral("updates/url_") + id, r.url);

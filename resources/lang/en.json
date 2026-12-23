@@ -908,5 +908,7 @@
  "… et %n autre(s)": {
   "one": "… and %n more",
   "other": "… and %n more"
- }
+ },
+ "adresse du serveur manquante": "server address missing",
+ "réponse du serveur vide ou illisible": "the server's answer is empty or unreadable"
 }

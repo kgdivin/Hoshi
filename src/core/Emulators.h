@@ -108,6 +108,11 @@ private:
     void refreshStatus(const QString& id);
     void refreshAll();
     void fetchRelease(const EmulatorDef& e, std::function<void(bool, ReleaseInfo, QString)> done);
+public:
+    // Choisit la version à installer dans la réponse JSON d'un serveur de versions (GitHub, GitLab, Forgejo).
+    static bool parseReleases(const SourceDef& src, const QByteArray& json, bool includePrereleases, const QString& flavor,
+                              ReleaseInfo* out, QString* err);
+private:
     void continueInstall(const QString& id, const ReleaseInfo& rel);
     void fail(const QString& id, const QString& msg);
     QString installedVersion(const QString& exe) const;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Hoshi VERSION 4.3.1 LANGUAGES CXX)
+project(Hoshi VERSION 4.3.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

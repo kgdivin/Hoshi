@@ -263,6 +263,8 @@ public:
             QString url = d->website;
             if (url.isEmpty() && d->source.type == QLatin1String("github"))
                 url = QStringLiteral("https://github.com/%1/releases").arg(d->source.repo);
+            else if (url.isEmpty() && !d->source.host.isEmpty() && !d->source.repo.isEmpty())
+                url = QStringLiteral("https://%1/%2/releases").arg(d->source.host, d->source.repo);
             if (!url.isEmpty())
                 QDesktopServices::openUrl(QUrl(url));
         });

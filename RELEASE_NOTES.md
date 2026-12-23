@@ -6,6 +6,13 @@
 | Linux | `Hoshi-linux-x86_64.AppImage` | Rends le fichier exécutable (clic droit > Propriétés > Autoriser l'exécution, ou `chmod +x`), puis double-clique dessus. |
 | macOS (bêta) | `Hoshi-macos.dmg` | Ouvre le fichier, glisse Hoshi dans Applications. Au premier lancement, fais un clic droit sur Hoshi > **Ouvrir**. |
 
+## Nouveautés de la 4.3.2
+
+- **VODKA : nouveau serveur** : le projet a quitté GitHub. Hoshi installe maintenant VODKA et le met à jour depuis son serveur officiel, [git.vodka.build](https://git.vodka.build/skuza/vodka/releases) (la dernière version publiée est la 0.9.0). Le bouton « Site officiel » de sa carte ouvre [vodka.build](https://vodka.build/). Tu n'as rien à faire : au prochain lancement, Hoshi propose la mise à jour de VODKA comme d'habitude.
+- **Serveurs Forgejo et Gitea** : Hoshi sait lire les versions publiées sur ce type de serveur, ce qui permet d'ajouter d'autres projets hébergés ailleurs que sur GitHub.
+- Quand la source de mise à jour d'un émulateur change, Hoshi la revérifie tout de suite, sans attendre les 6 heures habituelles.
+- Si un serveur répond autre chose qu'une liste de versions (page de contrôle, panne…), le message d'erreur le dit clairement.
+
 ## Nouveautés de la 4.3.1
 
 - **Mises à jour automatiques** : Hoshi est maintenant publié sur [github.com/kgdivin/hoshi](https://github.com/kgdivin/hoshi). Il y vérifie les nouvelles versions et propose de les installer (Paramètres > Mises à jour).
